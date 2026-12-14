@@ -318,6 +318,19 @@ export declare class DMatchVectorVector {
   length: number;
 }
 
+export declare class CLAHE {
+  private constructor();
+  type: ObjectType.CLAHE;
+  release(): void;
+
+  apply(src: Mat, dst: Mat): void;
+  getClipLimit(): number;
+  setClipLimit(clipLimit: number): void;
+  getTilesGridSize(): Size;
+  setTilesGridSize(tileGridSize: Size): void;
+  collectGarbage(): void;
+}
+
 export declare class LineSegmentDetector {
   private constructor();
   type: ObjectType.LineSegmentDetector;

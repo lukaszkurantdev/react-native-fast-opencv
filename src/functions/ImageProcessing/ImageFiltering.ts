@@ -10,6 +10,7 @@ import type {
   Point,
   Scalar,
   Size,
+  CLAHE,
   LineSegmentDetector,
 } from '../../objects/Objects';
 
@@ -313,6 +314,13 @@ export type ImageFiltering = {
     delta: number,
     borderType: Exclude<BorderTypes, BorderTypes.BORDER_WRAP>
   ): void;
+
+  /**
+   * Creates a CLAHE object instance
+   * @param clipLimit Contrast limit threshold
+   * @param tileGridSize Number of tiles along the width and height
+   */
+  createCLAHE(clipLimit: number, tileGridSize: Size): CLAHE;
 
   /**
    * Creates a Line Segment Detector with OpenCV defaults.

@@ -12,6 +12,12 @@ interface ItemDetails {
 
 const items: ItemDetails[] = [
   {
+    title: 'CLAHE',
+    emoji: '🌗',
+    description: 'Enhance image contrast',
+    route: Route.CLAHE,
+  },
+  {
     title: 'Line Segment Detector',
     emoji: '📏',
     description: 'Detect and draw line segments',

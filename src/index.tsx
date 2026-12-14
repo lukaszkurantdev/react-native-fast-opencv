@@ -128,6 +128,7 @@ export type {
   KeyPointVector,
   DMatchVector,
   DMatchVectorVector,
+  CLAHE,
   LineSegmentDetector,
 } from './objects/Objects';
 export type * from './functions/ImageProcessing/FeatureMatching';

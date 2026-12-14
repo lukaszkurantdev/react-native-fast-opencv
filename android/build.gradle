@@ -32,7 +32,13 @@ def reactNativeArchitectures() {
 }
 
 apply plugin: "com.android.library"
-apply plugin: "kotlin-android"
+// AGP 9 ships built-in Kotlin support and registers the `kotlin` extension
+// itself. Applying the Kotlin plugin on top of it fails configuration with
+// "Cannot add extension with name 'kotlin'". Only apply it when nothing has
+// registered that extension yet.
+if (project.extensions.findByName('kotlin') == null) {
+  apply plugin: "kotlin-android"
+}
 
 android {
   namespace "com.fastopencv"
@@ -99,15 +105,20 @@ android {
     targetCompatibility JavaVersion.VERSION_17
   }
 
-  kotlinOptions {
-    jvmTarget = "17"
-  }
-
   sourceSets {
     main {
       // Codegen output is committed to the repo (codegenConfig.includesGeneratedCode)
       java.srcDirs += ["generated/java"]
     }
+  }
+}
+
+// `android.kotlinOptions` is not available with AGP 9 built-in Kotlin.
+// The `kotlin` extension exists both with the explicitly applied plugin
+// and with built-in Kotlin, so configure the JVM target through it.
+kotlin {
+  compilerOptions {
+    jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
   }
 }
 

@@ -18,6 +18,7 @@ TypeDelegate* DelegateRegistry::getHandler(const std::string& type) {
   static KeyPointVectorDelegate keyPointVectorHandler;
   static DMatchVectorDelegate dMatchVectorHandler;
   static DMatchVectorVectorDelegate dMatchVectorVectorHandler;
+  static CLAHEDelegate claheHandler;
   static LineSegmentDetectorDelegate lineSegmentDetectorHandler;
 
   if (type == "mat") return &matHandler;
@@ -37,6 +38,7 @@ TypeDelegate* DelegateRegistry::getHandler(const std::string& type) {
   if (type == "keypoint_vector") return &keyPointVectorHandler;
   if (type == "dmatch_vector") return &dMatchVectorHandler;
   if (type == "dmatch_vector_vector") return &dMatchVectorVectorHandler;
+  if (type == "clahe") return &claheHandler;
   if (type == "line_segment_detector") return &lineSegmentDetectorHandler;
 
   return nullptr;
