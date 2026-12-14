@@ -5,6 +5,7 @@ export enum Route {
   ImageBlur = 'ImageBlur',
   FitEllipse = 'FitEllipse',
   CLAHE = 'CLAHE',
+  LineSegmentDetector = 'LineSegmentDetector',
   CameraPassthrough = 'CameraPassthrough',
   CameraRealtimeDetection = 'CameraRealtimeDetection',
   DocumentDetection = 'DocumentDetection',
@@ -15,6 +16,7 @@ export interface StackParamList extends ParamListBase {
   ImageBlur: undefined;
   FitEllipse: undefined;
   CLAHE: undefined;
+  LineSegmentDetector: undefined;
   CameraPassthrough: undefined;
   CameraRealtimeDetection: undefined;
   DocumentDetection: undefined;

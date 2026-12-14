@@ -134,6 +134,13 @@ std::shared_ptr<cv::Ptr<cv::CLAHE>> FOCV_FunctionArguments::asCLAHEPtr(int index
     return FOCV_JsiObject::get_from_wrap<cv::Ptr<cv::CLAHE>>(*this->runtime, arguments[index]);
 }
 
+std::shared_ptr<cv::Ptr<cv::LineSegmentDetector>> FOCV_FunctionArguments::asLineSegmentDetectorPtr(int index) {
+    if (!this->isLineSegmentDetector(index)) {
+        throw std::runtime_error("Fast OpenCV Error: Argument (" + std::to_string(index) + ") is not a LineSegmentDetector!");
+    }
+    return FOCV_JsiObject::get_from_wrap<cv::Ptr<cv::LineSegmentDetector>>(*this->runtime, arguments[index]);
+}
+
 bool FOCV_FunctionArguments::isNumber(int index) {
     this->assertIndex(index);
     return this->arguments[index].isNumber();
@@ -156,6 +163,10 @@ bool FOCV_FunctionArguments::isObject(int index) {
 
 bool FOCV_FunctionArguments::isCLAHE(int index) {
     return this->isObject(index) && FOCV_JsiObject::type_from_wrap(*this->runtime, arguments[index]) == "clahe";
+}
+
+bool FOCV_FunctionArguments::isLineSegmentDetector(int index) {
+    return this->isObject(index) && FOCV_JsiObject::type_from_wrap(*this->runtime, arguments[index]) == "line_segment_detector";
 }
 
 bool FOCV_FunctionArguments::isMat(int index) {
