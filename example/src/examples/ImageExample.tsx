@@ -9,7 +9,9 @@ import {
   BorderTypes,
 } from 'react-native-fast-opencv';
 import { launchImageLibrary, type Asset } from 'react-native-image-picker';
-import { useRunOnJS, useWorklet } from 'react-native-worklets-core';
+import { createWorkletRuntime, runOnRuntimeAsync } from 'react-native-worklets';
+
+const opencvRuntime = createWorkletRuntime({ name: 'opencv' });
 
 export function ImageExample() {
   const [photo, setPhoto] = useState<Asset | null>(null);
@@ -23,14 +25,15 @@ export function ImageExample() {
     setPhoto(rawResult.assets?.at(0) || null);
   };
 
-  const setImage = useRunOnJS((data: string) => {
-    setResult(data);
-  }, []);
+  const processImage = async () => {
+    const base64 = photo?.base64;
+    if (!base64) {
+      return;
+    }
 
-  const worklet = useWorklet('default', () => {
-    'worklet';
-    if (photo?.base64) {
-      const src = Mat.createFromBase64(photo.base64);
+    const dstResult = await runOnRuntimeAsync(opencvRuntime, () => {
+      'worklet';
+      const src = Mat.createFromBase64(base64);
 
       const dst = Mat.create(0, 0, DataTypes.CV_8U);
 
@@ -38,16 +41,16 @@ export function ImageExample() {
       const point = Point.create(0, 0);
 
       OpenCV.blur(src, dst, kernel, point, BorderTypes.BORDER_DEFAULT);
-      const dstResult = dst.toBase64();
+      return dst.toBase64();
+    });
 
-      setImage(dstResult);
-    }
-  });
+    setResult(dstResult);
+  };
 
   return (
     <View style={styles.container}>
       <Button title="Select photo" onPress={getImageFromGallery} />
-      <Button title="Process" onPress={() => worklet()} />
+      <Button title="Process" onPress={processImage} />
 
       {result && (
         <Image

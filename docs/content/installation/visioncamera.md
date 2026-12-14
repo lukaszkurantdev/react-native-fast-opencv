@@ -3,10 +3,16 @@
 The library allows frames from frame processors to be easily converted into OpenCV objects. To install the library and its dependencies, follow these steps.
 
 
-1. Add libraries:
+1. Add libraries. VisionCamera 5 is built on [Nitro Modules](https://nitro.margelo.com) and runs frame processors with [react-native-worklets](https://docs.swmansion.com/react-native-worklets/):
 
 ```
-yarn add react-native-vision-camera react-native-worklets-core
+yarn add react-native-vision-camera react-native-nitro-modules react-native-nitro-image react-native-vision-camera-worklets react-native-worklets
+```
+
+To scale frames efficiently before passing them to OpenCV, also add [react-native-vision-camera-resizer](https://www.npmjs.com/package/react-native-vision-camera-resizer):
+
+```
+yarn add react-native-vision-camera-resizer
 ```
 
 And then:
@@ -28,13 +34,13 @@ cd ios && pod install
 <uses-permission android:name="android.permission.CAMERA" />
 ```
 
-4. Add the babel plugin to your `babel.config.js`:
+4. Add the babel plugin to your `babel.config.js` (it has to be listed last):
 
 ```
 module.exports = {
   plugins: [
-    ["react-native-worklets-core/plugin"],
     // ...
+    'react-native-worklets/plugin',
   ],
   // ...
 };

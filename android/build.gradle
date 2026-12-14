@@ -105,15 +105,20 @@ android {
     targetCompatibility JavaVersion.VERSION_17
   }
 
-  kotlinOptions {
-    jvmTarget = "17"
-  }
-
   sourceSets {
     main {
       // Codegen output is committed to the repo (codegenConfig.includesGeneratedCode)
       java.srcDirs += ["generated/java"]
     }
+  }
+}
+
+// `android.kotlinOptions` is not available with AGP 9 built-in Kotlin.
+// The `kotlin` extension exists both with the explicitly applied plugin
+// and with built-in Kotlin, so configure the JVM target through it.
+kotlin {
+  compilerOptions {
+    jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
   }
 }
 

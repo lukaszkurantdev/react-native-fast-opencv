@@ -7,7 +7,7 @@ In this example, I show how to use the Fast OpenCV library together with the Vis
 ### Requirements
 
 - We must have the react-native-fast-opencv library installed.
-- VisionCamera together with WorkletsCore to handle the frame processors must be installed. Detailed instructions are available [here](https://react-native-vision-camera.com/docs/guides/frame-processors).
+- VisionCamera 5 together with react-native-vision-camera-worklets and [react-native-worklets](https://docs.swmansion.com/react-native-worklets/) to handle the frame processors must be installed. Detailed instructions are available [here](../installation/visioncamera.md).
 - Installed [react-native-vision-camera-resizer](https://www.npmjs.com/package/react-native-vision-camera-resizer) to perform efficient frame scaling.
 - Installed [react-native-vision-camera-skia](https://www.npmjs.com/package/react-native-vision-camera-skia) for drawing elements on frames.
 
@@ -28,7 +28,6 @@ import {
   ContourApproximationModes,
   Scalar,
   MatVector,
-  Rect,
 } from 'react-native-fast-opencv';
 import {
   useCameraDevice,
@@ -77,10 +76,17 @@ export function CameraRealtimeDetection() {
       orientationSource="interface"
       onFrame={(frame, render) => {
         'worklet';
-        const height = frame.height / 4;
-        const width = frame.width / 4;
 
-        const resized = resizer!.resize(frame) as GPUFrame;
+        if (resizer == null) {
+          frame.dispose();
+          return;
+        }
+
+        const resized = resizer.resize(frame) as GPUFrame;
+        // The Mat has to match the resizer output exactly.
+        const width = resized.width;
+        const height = resized.height;
+
         const pixels = new Uint8Array(resized.getPixelBuffer());
 
         resized.dispose();
@@ -122,20 +128,12 @@ OpenCV.cvtColor(src, dst, ColorConversionCodes.COLOR_BGR2HSV);
 OpenCV.inRange(dst, lowerBound, upperBound, dst);
 ```
 
-We further split the image into channels and extract the first channel.
-
-```js
-const channels = MatVector.create();
-OpenCV.split(dst, channels);
-const grayChannel = channels.get(0);
-```
-
-Now we will deal with finding the contours in order to do this we will use the `findContours` function. 
+`inRange` produces a single-channel mask, so we can search it for contours right away using the `findContours` function.
 
 ```js
 const contours = MatVector.create();
 OpenCV.findContours(
-  grayChannel,
+  dst,
   contours,
   RetrievalModes.RETR_TREE,
   ContourApproximationModes.CHAIN_APPROX_SIMPLE
@@ -146,7 +144,7 @@ Our detected card must be quite large to be detected. We therefore filter out th
 
 ```js
 const contoursCount = contours.length;
-const rectangles: Rect[] = [];
+const rectangles: { x: number; y: number; w: number; h: number }[] = [];
 
 for (let i = 0; i < contoursCount; i++) {
   const contour = contours.get(i);
@@ -154,7 +152,8 @@ for (let i = 0; i < contoursCount; i++) {
 
   if (area > 3000) {
     const rect = OpenCV.boundingRect(contour);
-    rectangles.push(rect);
+    const { x, y, width: w, height: h } = rect;
+    rectangles.push({ x, y, w, h });
   }
 }
 ```
@@ -162,8 +161,8 @@ for (let i = 0; i < contoursCount; i++) {
 We can mark the elements detected in this way using Skia inside the `render` callback, drawing the camera frame first and then the detected rectangles on top of it.
 
 ```js
-const scaleToCanvasX = frame.width / RESIZER_HEIGHT;
-const scaleToCanvasY = frame.height / RESIZER_WIDTH;
+const scaleToCanvasX = frame.width / height;
+const scaleToCanvasY = frame.height / width;
 
 render(({ canvas, frameTexture }) => {
   canvas.drawImage(frameTexture, 0, 0);
@@ -171,10 +170,10 @@ render(({ canvas, frameTexture }) => {
   for (const rect of rectangles) {
     canvas.drawRect(
       {
-        x: (RESIZER_HEIGHT - rect.y - rect.height) * scaleToCanvasX,
+        x: (height - rect.y - rect.h) * scaleToCanvasX,
         y: rect.x * scaleToCanvasY,
-        width: rect.height * scaleToCanvasX,
-        height: rect.width * scaleToCanvasY,
+        width: rect.h * scaleToCanvasX,
+        height: rect.w * scaleToCanvasY,
       },
       paint
     );
@@ -189,13 +188,21 @@ Our finished frame handler looks as follows:
 ```js
 onFrame={(frame, render) => {
   'worklet';
-  const height = frame.height / 4;
-  const width = frame.width / 4;
 
-  const scaleToCanvasX = frame.width / RESIZER_HEIGHT;
-  const scaleToCanvasY = frame.height / RESIZER_WIDTH;
+  if (resizer == null) {
+    frame.dispose();
+    return;
+  }
 
-  const resized = resizer!.resize(frame) as GPUFrame;
+  const resized = resizer.resize(frame) as GPUFrame;
+  // The Mat has to match the resizer output exactly, otherwise
+  // `createFromBuffer` throws (buffer size mismatch) on every frame.
+  const width = resized.width;
+  const height = resized.height;
+
+  const scaleToCanvasX = frame.width / height;
+  const scaleToCanvasY = frame.height / width;
+
   const pixels = new Uint8Array(resized.getPixelBuffer());
   const src = Mat.createFromBuffer('uint8', height, width, 3, pixels);
   const dst = Mat.create(0, 0, DataTypes.CV_8U);
@@ -205,20 +212,16 @@ onFrame={(frame, render) => {
   OpenCV.cvtColor(src, dst, ColorConversionCodes.COLOR_BGR2HSV);
   OpenCV.inRange(dst, lowerBound, upperBound, dst);
 
-  const channels = MatVector.create();
-  OpenCV.split(dst, channels);
-  const grayChannel = channels.get(0);
-
   const contours = MatVector.create();
   OpenCV.findContours(
-    grayChannel,
+    dst,
     contours,
     RetrievalModes.RETR_TREE,
     ContourApproximationModes.CHAIN_APPROX_SIMPLE
   );
 
   const contoursCount = contours.length;
-  const rectangles: Rect[] = [];
+  const rectangles: { x: number; y: number; w: number; h: number }[] = [];
 
   for (let i = 0; i < contoursCount; i++) {
     const contour = contours.get(i);
@@ -226,9 +229,18 @@ onFrame={(frame, render) => {
 
     if (area > 3000) {
       const rect = OpenCV.boundingRect(contour);
-      rectangles.push(rect);
+      const { x, y, width: w, height: h } = rect;
+      rectangles.push({ x, y, w, h });
+      rect.release();
     }
+    contour.release();
   }
+
+  src.release();
+  dst.release();
+  lowerBound.release();
+  upperBound.release();
+  contours.release();
 
   render(({ canvas, frameTexture }) => {
     canvas.drawImage(frameTexture, 0, 0);
@@ -236,10 +248,10 @@ onFrame={(frame, render) => {
     for (const rect of rectangles) {
       canvas.drawRect(
         {
-          x: (RESIZER_HEIGHT - rect.y - rect.height) * scaleToCanvasX,
+          x: (height - rect.y - rect.h) * scaleToCanvasX,
           y: rect.x * scaleToCanvasY,
-          width: rect.height * scaleToCanvasX,
-          height: rect.width * scaleToCanvasY,
+          width: rect.h * scaleToCanvasX,
+          height: rect.w * scaleToCanvasY,
         },
         paint
       );
