@@ -10,7 +10,6 @@ import {
   ContourApproximationModes,
   Scalar,
   MatVector,
-  Rect,
 } from 'react-native-fast-opencv';
 import {
   useCameraDevice,
@@ -18,25 +17,29 @@ import {
 } from 'react-native-vision-camera';
 import { SkiaCamera } from 'react-native-vision-camera-skia';
 import { useResizer, type GPUFrame } from 'react-native-vision-camera-resizer';
+import { mapResizedPointToFrame } from './utils/mapResizedPointToFrame';
 
 const paint = Skia.Paint();
 paint.setStyle(PaintStyle.Fill);
 paint.setColor(Skia.Color('red'));
 
-const RESIZER_WIDTH = 320;
-const RESIZER_HEIGHT = 180;
+// The resizer rotates the Frame upright, so in a portrait app the output
+// should be portrait too - otherwise most of it would be black bars.
+const RESIZER_WIDTH = 180;
+const RESIZER_HEIGHT = 320;
+const RESIZER_SCALE_MODE = 'contain';
 
 export function CameraRealtimeDetection() {
   const device = useCameraDevice('back');
   const { hasPermission, requestPermission } = useCameraPermission();
 
   const { resizer } = useResizer({
-    width: 320,
-    height: 180,
+    width: RESIZER_WIDTH,
+    height: RESIZER_HEIGHT,
     channelOrder: 'bgr',
     dataType: 'uint8',
     pixelLayout: 'interleaved',
-    scaleMode: 'contain',
+    scaleMode: RESIZER_SCALE_MODE,
   });
 
   useEffect(() => {
@@ -59,13 +62,18 @@ export function CameraRealtimeDetection() {
       orientationSource="interface"
       onFrame={(frame, render) => {
         'worklet';
-        const height = frame.height / 4;
-        const width = frame.width / 4;
 
-        const scaleToCanvasX = frame.width / RESIZER_HEIGHT;
-        const scaleToCanvasY = frame.height / RESIZER_WIDTH;
+        if (resizer == null) {
+          frame.dispose();
+          return;
+        }
 
-        const resized = resizer!.resize(frame) as GPUFrame;
+        const resized = resizer.resize(frame) as GPUFrame;
+        // The Mat has to match the resizer output exactly, otherwise
+        // `createFromBuffer` throws (buffer size mismatch) on every frame.
+        const width = resized.width;
+        const height = resized.height;
+
         const pixels = new Uint8Array(resized.getPixelBuffer());
         const src = Mat.createFromBuffer('uint8', height, width, 3, pixels);
         const dst = Mat.create(0, 0, DataTypes.CV_8U);
@@ -75,20 +83,18 @@ export function CameraRealtimeDetection() {
         OpenCV.cvtColor(src, dst, ColorConversionCodes.COLOR_BGR2HSV);
         OpenCV.inRange(dst, lowerBound, upperBound, dst);
 
-        const channels = MatVector.create();
-        OpenCV.split(dst, channels);
-        const grayChannel = channels.get(0);
-
         const contours = MatVector.create();
         OpenCV.findContours(
-          grayChannel,
+          dst,
           contours,
           RetrievalModes.RETR_TREE,
           ContourApproximationModes.CHAIN_APPROX_SIMPLE
         );
 
         const contoursCount = contours.length;
-        const rectangles: Rect[] = [];
+        // Rectangles in the Frame's coordinate space (the one used by the
+        // `render` canvas).
+        const rectangles: { x: number; y: number; w: number; h: number }[] = [];
 
         for (let i = 0; i < contoursCount; i++) {
           const contour = contours.get(i);
@@ -96,21 +102,43 @@ export function CameraRealtimeDetection() {
 
           if (area > 3000) {
             const rect = OpenCV.boundingRect(contour);
-            rectangles.push(rect);
+            const a = mapResizedPointToFrame(
+              { x: rect.x, y: rect.y },
+              frame,
+              width,
+              height,
+              RESIZER_SCALE_MODE
+            );
+            const b = mapResizedPointToFrame(
+              { x: rect.x + rect.width, y: rect.y + rect.height },
+              frame,
+              width,
+              height,
+              RESIZER_SCALE_MODE
+            );
+            rectangles.push({
+              x: Math.min(a.x, b.x),
+              y: Math.min(a.y, b.y),
+              w: Math.abs(a.x - b.x),
+              h: Math.abs(a.y - b.y),
+            });
+            rect.release();
           }
+          contour.release();
         }
+
+        src.release();
+        dst.release();
+        lowerBound.release();
+        upperBound.release();
+        contours.release();
 
         render(({ canvas, frameTexture }) => {
           canvas.drawImage(frameTexture, 0, 0);
 
           for (const rect of rectangles) {
             canvas.drawRect(
-              {
-                x: (RESIZER_HEIGHT - rect.y - rect.height) * scaleToCanvasX,
-                y: rect.x * scaleToCanvasY,
-                width: rect.height * scaleToCanvasX,
-                height: rect.width * scaleToCanvasY,
-              },
+              { x: rect.x, y: rect.y, width: rect.w, height: rect.h },
               paint
             );
           }

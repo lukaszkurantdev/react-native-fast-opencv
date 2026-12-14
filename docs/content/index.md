@@ -6,7 +6,7 @@ A powerful port of **OpenCV** for React Native.
 - 🏎️ Uses OpenCV C++ API
 - 🪽 Easy usage, without manual configuration
 - 📸 Easy [VisionCamera](https://github.com/mrousavy/react-native-vision-camera) integration
-- 🧵 Easy [WorkletsCore](https://github.com/margelo/react-native-worklets-core) integration
+- 🧵 Works with [react-native-worklets](https://docs.swmansion.com/react-native-worklets/) – run OpenCV off the JS thread and inside VisionCamera frame processors
 - ⛓️‍💥 It can also be used on its own without integration
 
 ### Motivation
@@ -34,6 +34,7 @@ List of available functions are available [here](./availablefunctions.md).
 ### Credits
 Special thanks to:
 - The creators of the [Vision Camera](https://github.com/mrousavy/react-native-vision-camera), [WorkletsCore](https://github.com/margelo/react-native-worklets-core) and [FastTFLite](https://github.com/mrousavy/react-native-fast-tflite) libraries, especially Marc Rousavy - thanks for the amazing libraries.
+- The [Software Mansion](https://swmansion.com) team for [react-native-worklets](https://github.com/software-mansion/react-native-reanimated/tree/main/packages/react-native-worklets), which powers multithreading in this library's integrations.
 - Creator of the [react-native-opencv3](https://github.com/adamgf/react-native-opencv3) library (Adam G. Freeman) - your library was an important starting point for creating my port.
 - Creator of the [TS definition for OpenCV](https://github.com/peteruhnak/opencv-ts) (Peter Uhnak) - the library was an important support for this port.
 

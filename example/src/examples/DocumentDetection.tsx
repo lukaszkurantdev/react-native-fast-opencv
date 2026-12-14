@@ -11,7 +11,6 @@ import {
   PointVectorOfVectors,
   PointVector,
   Mat,
-  type Point,
 } from 'react-native-fast-opencv';
 import {
   useCameraDevice,
@@ -19,6 +18,10 @@ import {
 } from 'react-native-vision-camera';
 import { SkiaCamera } from 'react-native-vision-camera-skia';
 import { useResizer, type GPUFrame } from 'react-native-vision-camera-resizer';
+import {
+  mapResizedPointToFrame,
+  type FramePoint,
+} from './utils/mapResizedPointToFrame';
 
 const paint = Skia.Paint();
 paint.setStyle(PaintStyle.Fill);
@@ -31,8 +34,9 @@ border.setColor(Skia.Color('red'));
 border.setStrokeWidth(5);
 border.setStrokeJoin(StrokeJoin.Round);
 
-const RESIZER_WIDTH = 320;
-const RESIZER_HEIGHT = 180;
+const RESIZER_WIDTH = 180;
+const RESIZER_HEIGHT = 320;
+const RESIZER_SCALE_MODE = 'cover';
 
 export function DocumentDetection() {
   const device = useCameraDevice('back');
@@ -44,7 +48,7 @@ export function DocumentDetection() {
     channelOrder: 'bgr',
     dataType: 'uint8',
     pixelLayout: 'interleaved',
-    scaleMode: 'cover',
+    scaleMode: RESIZER_SCALE_MODE,
   });
 
   useEffect(() => {
@@ -68,7 +72,10 @@ export function DocumentDetection() {
       onFrame={(frame, render) => {
         'worklet';
 
-        if (resizer == null) return;
+        if (resizer == null) {
+          frame.dispose();
+          return;
+        }
 
         const resized = resizer.resize(frame) as GPUFrame;
         const width = resized.width;
@@ -79,17 +86,20 @@ export function DocumentDetection() {
 
         OpenCV.cvtColor(source, source, ColorConversionCodes.COLOR_BGR2GRAY);
 
-        const kernel = OpenCV.Size.create(4, 4);
-        const structuringElement = OpenCV.getStructuringElement(
-          MorphShapes.MORPH_ELLIPSE,
-          kernel
-        );
+        // Smooth out texture (wood grain, paper fibers) before edge detection.
+        const blurSize = OpenCV.Size.create(5, 5);
+        OpenCV.GaussianBlur(source, source, blurSize, 0);
 
-        OpenCV.morphologyEx(
-          source,
-          source,
-          MorphTypes.MORPH_OPEN,
-          structuringElement
+        // Low thresholds so that low-contrast edges (white paper on a light
+        // surface) are still found.
+        OpenCV.Canny(source, source, 30, 90);
+
+        // Close small gaps in the detected edges so the document outline
+        // becomes one closed contour.
+        const kernelSize = OpenCV.Size.create(5, 5);
+        const structuringElement = OpenCV.getStructuringElement(
+          MorphShapes.MORPH_RECT,
+          kernelSize
         );
         OpenCV.morphologyEx(
           source,
@@ -97,18 +107,18 @@ export function DocumentDetection() {
           MorphTypes.MORPH_CLOSE,
           structuringElement
         );
-        OpenCV.Canny(source, source, 75, 100);
 
         const contours = PointVectorOfVectors.create();
 
         OpenCV.findContours(
           source,
           contours,
-          RetrievalModes.RETR_LIST,
+          RetrievalModes.RETR_EXTERNAL,
           ContourApproximationModes.CHAIN_APPROX_SIMPLE
         );
 
-        let greatestPolygon: PointVector | undefined;
+        // Pick the biggest contour that can be approximated by a quadrilateral.
+        let corners: FramePoint[] | undefined;
         let greatestArea = 0;
 
         for (let index = 0; index < contours.length; index++) {
@@ -119,47 +129,55 @@ export function DocumentDetection() {
             const peri = OpenCV.arcLength(contour, true);
             const approx = PointVector.create();
 
-            OpenCV.approxPolyDP(contour, approx, 0.1 * peri.value, true);
+            OpenCV.approxPolyDP(contour, approx, 0.02 * peri.value, true);
 
-            greatestPolygon = approx;
-            greatestArea = area;
+            if (approx.length === 4) {
+              // Map the corners to the Frame's coordinate space (the one
+              // used by the `render` canvas).
+              corners = approx
+                .getAll()
+                .map((p) =>
+                  mapResizedPointToFrame(
+                    { x: p.x, y: p.y },
+                    frame,
+                    width,
+                    height,
+                    RESIZER_SCALE_MODE
+                  )
+                );
+              greatestArea = area;
+            }
+            approx.release();
           }
+          contour.release();
         }
+
+        source.release();
+        blurSize.release();
+        kernelSize.release();
+        structuringElement.release();
+        contours.release();
 
         render(({ canvas, frameTexture }) => {
           canvas.drawImage(frameTexture, 0, 0);
 
-          if (greatestPolygon) {
-            const points: Point[] = greatestPolygon.getAll();
+          if (corners) {
+            const [p0, p1, p2, p3] = corners as [
+              FramePoint,
+              FramePoint,
+              FramePoint,
+              FramePoint,
+            ];
+            const path = Skia.PathBuilder.Make()
+              .moveTo(p0.x, p0.y)
+              .lineTo(p1.x, p1.y)
+              .lineTo(p2.x, p2.y)
+              .lineTo(p3.x, p3.y)
+              .close()
+              .detach();
 
-            if (points.length === 4) {
-              const path = Skia.Path.Make();
-
-              const scaleToCanvasX = frame.width / RESIZER_HEIGHT;
-              const scaleToCanvasY = frame.height / RESIZER_WIDTH;
-
-              const mapPointX = (p: Point) =>
-                (RESIZER_HEIGHT - p.y) * scaleToCanvasX;
-              const mapPointY = (p: Point) => p.x * scaleToCanvasY;
-
-              const p0x = mapPointX(points[0]!);
-              const p0y = mapPointY(points[0]!);
-              const p1x = mapPointX(points[1]!);
-              const p1y = mapPointY(points[1]!);
-              const p2x = mapPointX(points[2]!);
-              const p2y = mapPointY(points[2]!);
-              const p3x = mapPointX(points[3]!);
-              const p3y = mapPointY(points[3]!);
-
-              path.moveTo(p3x, p3y);
-              path.lineTo(p0x, p0y);
-              path.lineTo(p1x, p1y);
-              path.lineTo(p2x, p2y);
-              path.close();
-
-              canvas.drawPath(path, paint);
-              canvas.drawPath(path, border);
-            }
+            canvas.drawPath(path, paint);
+            canvas.drawPath(path, border);
           }
         });
 
