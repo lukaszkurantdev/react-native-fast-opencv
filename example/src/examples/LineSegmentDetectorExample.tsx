@@ -14,7 +14,9 @@ import {
   OpenCV,
 } from 'react-native-fast-opencv';
 import { launchImageLibrary, type Asset } from 'react-native-image-picker';
-import { useRunOnJS, useWorklet } from 'react-native-worklets-core';
+import { createWorkletRuntime, runOnRuntimeAsync } from 'react-native-worklets';
+
+const opencvRuntime = createWorkletRuntime({ name: 'opencv' });
 
 export function LineSegmentDetectorExample() {
   const [photo, setPhoto] = useState<Asset | null>(null);
@@ -36,45 +38,48 @@ export function LineSegmentDetectorExample() {
     }
   };
 
-  const setImages = useRunOnJS((original: string, processed: string) => {
-    setResult({ original, processed });
-  }, []);
-
-  const worklet = useWorklet('default', () => {
-    'worklet';
-    if (!photo?.base64) return;
-
-    const src = Mat.createFromBase64(photo.base64);
-    const gray = Mat.create(0, 0, DataTypes.CV_8UC1);
-    const dst = Mat.create(0, 0, DataTypes.CV_8UC3);
-    const lines = Mat.create(0, 0, DataTypes.CV_32FC4);
-    const lsd = OpenCV.createLineSegmentDetector();
-
-    try {
-      const { channels } = src.toBuffer('uint8');
-      const input = channels === 1 ? src : gray;
-
-      if (channels !== 1) {
-        OpenCV.cvtColor(src, gray, ColorConversionCodes.COLOR_BGR2GRAY);
-      }
-
-      lsd.detect(input, lines);
-      OpenCV.cvtColor(input, dst, ColorConversionCodes.COLOR_GRAY2BGR);
-      lsd.drawSegments(dst, lines);
-      setImages(input.toBase64(), dst.toBase64());
-    } finally {
-      lsd.release();
-      lines.release();
-      src.release();
-      gray.release();
-      dst.release();
+  const processImage = async () => {
+    const base64 = photo?.base64;
+    if (!base64) {
+      return;
     }
-  });
+
+    const images = await runOnRuntimeAsync(opencvRuntime, () => {
+      'worklet';
+      const src = Mat.createFromBase64(base64);
+      const gray = Mat.create(0, 0, DataTypes.CV_8UC1);
+      const dst = Mat.create(0, 0, DataTypes.CV_8UC3);
+      const lines = Mat.create(0, 0, DataTypes.CV_32FC4);
+      const lsd = OpenCV.createLineSegmentDetector();
+
+      try {
+        const { channels } = src.toBuffer('uint8');
+        const input = channels === 1 ? src : gray;
+
+        if (channels !== 1) {
+          OpenCV.cvtColor(src, gray, ColorConversionCodes.COLOR_BGR2GRAY);
+        }
+
+        lsd.detect(input, lines);
+        OpenCV.cvtColor(input, dst, ColorConversionCodes.COLOR_GRAY2BGR);
+        lsd.drawSegments(dst, lines);
+        return { original: input.toBase64(), processed: dst.toBase64() };
+      } finally {
+        lsd.release();
+        lines.release();
+        src.release();
+        gray.release();
+        dst.release();
+      }
+    });
+
+    setResult(images);
+  };
 
   return (
     <View style={styles.container}>
       <Button title="Select photo" onPress={getImageFromGallery} />
-      <Button title="Process" onPress={() => worklet()} />
+      <Button title="Process" onPress={processImage} />
 
       <ScrollView contentContainerStyle={styles.images}>
         {photo?.uri && !result ? (
