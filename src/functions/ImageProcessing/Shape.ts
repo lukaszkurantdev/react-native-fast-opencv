@@ -13,6 +13,40 @@ import type {
   RotatedRect,
 } from '../../objects/Objects';
 
+/**
+ * Moments of a shape, up to the third order, as returned by `OpenCV.moments`.
+ * It is a plain object, it does not need to be released.
+ */
+export type Moments = {
+  // Spatial moments
+  m00: number;
+  m10: number;
+  m01: number;
+  m20: number;
+  m11: number;
+  m02: number;
+  m30: number;
+  m21: number;
+  m12: number;
+  m03: number;
+  // Central moments
+  mu20: number;
+  mu11: number;
+  mu02: number;
+  mu30: number;
+  mu21: number;
+  mu12: number;
+  mu03: number;
+  // Normalized central moments
+  nu20: number;
+  nu11: number;
+  nu02: number;
+  nu30: number;
+  nu21: number;
+  nu12: number;
+  nu03: number;
+};
+
 export type Shape = {
   /**
    * Approximates a polygonal curve(s) with the specified precision
@@ -79,6 +113,21 @@ export type Shape = {
     contour: Mat | PointVector,
     oriented?: boolean
   ): { value: number };
+
+  /**
+   * Calculates all of the moments up to the third order of a polygon or rasterized shape.
+   * @param array Single-channel raster image (CV_8U, CV_16U, CV_16S, CV_32F, CV_64F) or a 2D array of points (contour vertices), stored in a Mat or PointVector.
+   * @param binaryImage If it is true, all non-zero image pixels are treated as 1's. The parameter is used for images only. Default is false.
+   * @returns spatial (`m00`...`m03`), central (`mu20`...`mu03`) and normalized central (`nu20`...`nu03`) moments
+   */
+  moments(array: Mat | PointVector, binaryImage?: boolean): Moments;
+
+  /**
+   * Calculates seven Hu invariants.
+   * @param moments Moments of the shape, as returned by `moments`. Only the spatial moments (`m00`...`m03`) are read; the central and normalized moments are recomputed from them.
+   * @returns the seven Hu invariants
+   */
+  HuMoments(moments: Moments): { value: number[] };
 
   /**
    * Finds the convex hull of a point set.

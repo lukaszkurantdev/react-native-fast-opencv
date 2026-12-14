@@ -36,6 +36,12 @@ const items: ItemDetails[] = [
     route: Route.FitEllipse,
   },
   {
+    title: 'Image Moments',
+    emoji: '⚖️',
+    description: 'Area, centroid and Hu invariants of a shape',
+    route: Route.Moments,
+  },
+  {
     title: 'Camera Passthrough',
     emoji: '📷',
     description: 'Pass camera feed through',
