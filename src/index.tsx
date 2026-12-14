@@ -132,3 +132,4 @@ export type {
   LineSegmentDetector,
 } from './objects/Objects';
 export type * from './functions/ImageProcessing/FeatureMatching';
+export type { Moments } from './functions/ImageProcessing/Shape';

@@ -1529,6 +1529,75 @@ jsi::Object FOCV_Function::invoke(jsi::Runtime& runtime, const jsi::Value* argum
           value.setProperty(runtime, "value", contourArea(*src, oriented));
         }
       } break;
+      case hashString("moments", 7): {
+        auto binaryImage = (count > 2 && !arguments[2].isUndefined()) ? args.asBool(2) : false;
+        cv::Moments m;
+
+        if (args.isMat(1)) {
+          m = cv::moments(*args.asMatPtr(1), binaryImage);
+        } else if (args.isPointVector(1)) {
+          m = cv::moments(*args.asPointVectorPtr(1), binaryImage);
+        } else {
+          throw std::runtime_error("Fast OpenCV Error: Argument (1) is not a Mat or PointVector!");
+        }
+
+        // Spatial moments
+        value.setProperty(runtime, "m00", m.m00);
+        value.setProperty(runtime, "m10", m.m10);
+        value.setProperty(runtime, "m01", m.m01);
+        value.setProperty(runtime, "m20", m.m20);
+        value.setProperty(runtime, "m11", m.m11);
+        value.setProperty(runtime, "m02", m.m02);
+        value.setProperty(runtime, "m30", m.m30);
+        value.setProperty(runtime, "m21", m.m21);
+        value.setProperty(runtime, "m12", m.m12);
+        value.setProperty(runtime, "m03", m.m03);
+        // Central moments
+        value.setProperty(runtime, "mu20", m.mu20);
+        value.setProperty(runtime, "mu11", m.mu11);
+        value.setProperty(runtime, "mu02", m.mu02);
+        value.setProperty(runtime, "mu30", m.mu30);
+        value.setProperty(runtime, "mu21", m.mu21);
+        value.setProperty(runtime, "mu12", m.mu12);
+        value.setProperty(runtime, "mu03", m.mu03);
+        // Normalized central moments
+        value.setProperty(runtime, "nu20", m.nu20);
+        value.setProperty(runtime, "nu11", m.nu11);
+        value.setProperty(runtime, "nu02", m.nu02);
+        value.setProperty(runtime, "nu30", m.nu30);
+        value.setProperty(runtime, "nu21", m.nu21);
+        value.setProperty(runtime, "nu12", m.nu12);
+        value.setProperty(runtime, "nu03", m.nu03);
+      } break;
+      case hashString("HuMoments", 9): {
+        if (!args.isObject(1)) {
+          throw std::runtime_error("Fast OpenCV Error: Argument (1) is not a Moments object!");
+        }
+        auto input = arguments[1].asObject(runtime);
+        auto spatial = [&](const char* name) -> double {
+          auto property = input.getProperty(runtime, name);
+          if (!property.isNumber()) {
+            throw std::runtime_error(std::string("Fast OpenCV Error: Moments object is missing number property '") + name + "'!");
+          }
+          return property.asNumber();
+        };
+
+        // Central and normalized moments are recomputed from the spatial ones.
+        cv::Moments m(
+          spatial("m00"), spatial("m10"), spatial("m01"),
+          spatial("m20"), spatial("m11"), spatial("m02"),
+          spatial("m30"), spatial("m21"), spatial("m12"), spatial("m03")
+        );
+
+        double hu[7];
+        cv::HuMoments(m, hu);
+
+        jsi::Array result(runtime, 7);
+        for (size_t i = 0; i < 7; i++) {
+          result.setValueAtIndex(runtime, i, jsi::Value(hu[i]));
+        }
+        value.setProperty(runtime, "value", result);
+      } break;
       case hashString("convexHull", 10): {
         auto src = args.asMatPtr(1);
         auto dst = args.asMatPtr(2);

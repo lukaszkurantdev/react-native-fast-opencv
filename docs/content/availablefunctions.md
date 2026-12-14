@@ -2352,6 +2352,29 @@ OpenCV.contourArea(contour: Mat | MatVector | PointVector,
 ): { value: number };
 ```
 
+### moments
+
+Calculates all of the moments up to the third order of a polygon or rasterized shape.
+
+- array Single-channel raster image (CV_8U, CV_16U, CV_16S, CV_32F, CV_64F) or a 2D array of points (contour vertices), stored in a Mat or PointVector.
+- binaryImage If it is true, all non-zero image pixels are treated as 1's. The parameter is used for images only. Default is false.
+@returns spatial (`m00`...`m03`), central (`mu20`...`mu03`) and normalized central (`nu20`...`nu03`) moments as a plain object. See [`Moments`](./apidetails.md#moments).
+
+```js
+OpenCV.moments(array: Mat | PointVector, binaryImage?: boolean): Moments;
+```
+
+### HuMoments
+
+Calculates seven Hu invariants.
+
+- moments Moments of the shape, as returned by `moments`. Only the spatial moments (`m00`...`m03`) are read; the central and normalized moments are recomputed from them.
+@returns the seven Hu invariants
+
+```js
+OpenCV.HuMoments(moments: Moments): { value: number[] };
+```
+
 ### convexHull
 
 Finds the convex hull of a point set.

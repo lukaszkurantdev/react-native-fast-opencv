@@ -375,6 +375,17 @@ A vector of vectors of descriptor matches returned by `OpenCV.knnMatchBF`. `get(
 
 ---
 
+### `Moments`
+
+Moments of a shape up to the third order, returned by `OpenCV.moments`. It is a plain JavaScript object, not a Host object, so it does not need to be released.
+
+**Properties:**
+- `m00`, `m10`, `m01`, `m20`, `m11`, `m02`, `m30`, `m21`, `m12`, `m03`: `number` - Spatial moments. `m00` is the area, and the centroid is `(m10 / m00, m01 / m00)`.
+- `mu20`, `mu11`, `mu02`, `mu30`, `mu21`, `mu12`, `mu03`: `number` - Central moments.
+- `nu20`, `nu11`, `nu02`, `nu30`, `nu21`, `nu12`, `nu03`: `number` - Normalized central moments.
+
+---
+
 ## OpenCV Module
 
 ### General Functions
