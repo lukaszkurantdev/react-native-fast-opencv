@@ -14,11 +14,18 @@ jsi::Value MatDelegate::get(jsi::Runtime& rt, const std::string& propName, const
       auto matPtr = std::any_cast<std::shared_ptr<cv::Mat>>(object);
       return jsi::Value(matPtr->type());
     } break;
+  }
+
+  return jsi::Value::undefined();
+}
+
+jsi::Value MatDelegate::getMethod(jsi::Runtime& rt, const std::string& propName, const std::shared_ptr<std::any>& object) {
+  switch(hashString(propName.c_str(), propName.size())) {
     case hashString("toBase64", 8): {
       return jsi::Function::createFromHostFunction(
           rt, jsi::PropNameID::forAscii(rt, "toJSValue"), 1,
           [object](jsi::Runtime& runtime, const jsi::Value& thisVal, const jsi::Value* args, size_t count) -> jsi::Value {
-              auto matPtr = std::any_cast<std::shared_ptr<cv::Mat>>(object);
+              auto matPtr = std::any_cast<std::shared_ptr<cv::Mat>>(*object);
               
               std::string format = "jpeg";
             
@@ -36,7 +43,7 @@ jsi::Value MatDelegate::get(jsi::Runtime& rt, const std::string& propName, const
       return jsi::Function::createFromHostFunction(
           rt, jsi::PropNameID::forAscii(rt, "toJSValue"), 1,
           [object](jsi::Runtime& runtime, const jsi::Value& thisVal, const jsi::Value* args, size_t count) -> jsi::Value {
-              auto matPtr = std::any_cast<std::shared_ptr<cv::Mat>>(object);
+              auto matPtr = std::any_cast<std::shared_ptr<cv::Mat>>(*object);
               auto mat = *matPtr;
 
               jsi::Object value(runtime);
@@ -94,7 +101,7 @@ jsi::Value MatDelegate::get(jsi::Runtime& rt, const std::string& propName, const
                   throw std::runtime_error("saveToFile requires 3 arguments: path, format, compression");
               }
             
-              auto matPtr = std::any_cast<std::shared_ptr<cv::Mat>>(object);
+              auto matPtr = std::any_cast<std::shared_ptr<cv::Mat>>(*object);
               auto mat = *matPtr;
               
               std::string path = args[0].asString(runtime).utf8(runtime);

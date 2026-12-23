@@ -16,7 +16,7 @@ jsi::Object FOCV_JsiObject::wrap(jsi::Runtime& runtime, std::string type, std::a
 
     // The GC only sees the tiny host object, not the native buffers behind it.
     // Report them so collections are scheduled before memory piles up.
-    auto size = externalMemorySize(type, wrapper->object);
+    auto size = externalMemorySize(type, *wrapper->object);
     if (size > 0) {
         jsObject.setExternalMemoryPressure(runtime, size);
     }
@@ -39,7 +39,7 @@ void FOCV_JsiObject::updateExternalMemoryPressure(jsi::Runtime& runtime, const j
         return;
     }
 
-    object.setExternalMemoryPressure(runtime, externalMemorySize(wrapper->type, wrapper->object));
+    object.setExternalMemoryPressure(runtime, externalMemorySize(wrapper->type, *wrapper->object));
 }
 
 std::string FOCV_JsiObject::id_from_wrap(jsi::Runtime& runtime, const jsi::Value& wrap) {
