@@ -23,7 +23,7 @@ public:
     template <typename T>
     static std::shared_ptr<T> get_from_wrap(jsi::Runtime& runtime, const jsi::Value& wrap) {
         auto hostObj = wrap.asObject(runtime).asHostObject<FOCV_JsiWrapper>(runtime);
-        return std::any_cast<std::shared_ptr<T>>(hostObj->object);
+        return std::any_cast<std::shared_ptr<T>>(*hostObj->object);
     }
     
     static std::string id_from_wrap(jsi::Runtime& runtime, const jsi::Value& wrap);

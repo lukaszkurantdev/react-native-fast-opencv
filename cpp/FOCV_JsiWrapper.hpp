@@ -8,6 +8,7 @@
 
 #include <jsi/jsi.h>
 #include <any>
+#include <memory>
 #include <string>
 #include "DelegateRegistry.h"
 
@@ -16,9 +17,9 @@ using namespace facebook;
 class FOCV_JsiWrapper : public jsi::HostObject {
 public:
     std::string type;
-    std::any object;
+    std::shared_ptr<std::any> object;
 
-    FOCV_JsiWrapper(std::string type, std::any obj) : type(type), object(obj) {}
+    FOCV_JsiWrapper(std::string type, std::any obj) : type(type), object(std::make_shared<std::any>(std::move(obj))) {}
 
     jsi::Value get(jsi::Runtime& runtime, const jsi::PropNameID& name) override {
         auto propName = name.utf8(runtime);
@@ -29,7 +30,7 @@ public:
             return jsi::Function::createFromHostFunction(
                 runtime, jsi::PropNameID::forAscii(runtime, "release"), 0,
                 [this](jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) -> jsi::Value {
-                    this->object.reset();
+                    this->object->reset();
                     if (thisVal.isObject()) {
                         auto self = thisVal.asObject(rt);
                         if (self.isHostObject(rt) && self.getHostObject(rt).get() == this) {
@@ -44,7 +45,10 @@ public:
         auto handler = DelegateRegistry::getHandler(this->type);
       
         if (handler) {
-            jsi::Value val = handler->get(runtime, propName, this->object);
+            jsi::Value val = handler->get(runtime, propName, *this->object);
+            if (val.isUndefined()) {
+                val = handler->getMethod(runtime, propName, this->object);
+            }
             
             if (!val.isUndefined()) {
                 return val;
